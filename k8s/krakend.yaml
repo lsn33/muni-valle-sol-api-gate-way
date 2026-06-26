@@ -1,0 +1,183 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: krakend-config
+  namespace: muni-valle-sol
+data:
+  krakend.json: |
+    {
+      "$schema": "https://www.krakend.io/schema/v3.json",
+      "version": 3,
+      "name": "muni-valle-sol-gateway",
+      "port": 8000,
+      "timeout": "10s",
+      "cache_ttl": "300s",
+      "extra_config": {
+        "security/cors": {
+          "allow_origins": ["http://muni-frontend", "http://localhost:3000"],
+          "allow_methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+          "allow_headers": ["Content-Type", "Authorization", "Cookie"],
+          "expose_headers": ["Set-Cookie"],
+          "allow_credentials": true,
+          "max_age": "12h"
+        }
+      },
+      "endpoints": [
+        {
+          "endpoint": "/api/auth/login",
+          "method": "POST",
+          "output_encoding": "no-op",
+          "backend": [{ "url_pattern": "/auth/login", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/auth/register",
+          "method": "POST",
+          "output_encoding": "no-op",
+          "backend": [{ "url_pattern": "/auth/register", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/auth/logout",
+          "method": "POST",
+          "output_encoding": "no-op",
+          "backend": [{ "url_pattern": "/auth/logout", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/auth/me",
+          "method": "GET",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization"],
+          "backend": [{ "url_pattern": "/auth/me", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/reportes",
+          "method": "GET",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization"],
+          "backend": [{ "url_pattern": "/reportes", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/reportes",
+          "method": "POST",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization", "Content-Type"],
+          "backend": [{ "url_pattern": "/reportes", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/reportes/activos",
+          "method": "GET",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization"],
+          "backend": [{ "url_pattern": "/reportes/activos", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/reportes/{id}",
+          "method": "GET",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization"],
+          "backend": [{ "url_pattern": "/reportes/{id}", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/reportes/{id}",
+          "method": "PUT",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization", "Content-Type"],
+          "backend": [{ "url_pattern": "/reportes/{id}", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/reportes/{id}",
+          "method": "DELETE",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization"],
+          "backend": [{ "url_pattern": "/reportes/{id}", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/reportes/{id}/estado",
+          "method": "PUT",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization", "Content-Type"],
+          "backend": [{ "url_pattern": "/reportes/{id}/estado", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/alertas",
+          "method": "GET",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization"],
+          "backend": [{ "url_pattern": "/alertas", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/alertas",
+          "method": "POST",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization", "Content-Type"],
+          "backend": [{ "url_pattern": "/alertas", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/brigadas",
+          "method": "GET",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization"],
+          "backend": [{ "url_pattern": "/api/brigadas", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        },
+        {
+          "endpoint": "/api/brigadas",
+          "method": "POST",
+          "output_encoding": "no-op",
+          "input_headers": ["Cookie", "Authorization", "Content-Type"],
+          "backend": [{ "url_pattern": "/api/brigadas", "host": ["http://muni-bff:8080"], "encoding": "no-op" }]
+        }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: krakend-gateway
+  namespace: muni-valle-sol
+  labels:
+    app: krakend-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: krakend-gateway
+  template:
+    metadata:
+      labels:
+        app: krakend-gateway
+    spec:
+      containers:
+        - name: krakend
+          image: devopsfaith/krakend:2.6
+          args: ["run", "-d", "-c", "/etc/krakend/krakend.json"]
+          ports:
+            - containerPort: 8000
+          volumeMounts:
+            - name: krakend-config
+              mountPath: /etc/krakend
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "300m"
+      volumes:
+        - name: krakend-config
+          configMap:
+            name: krakend-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: krakend-gateway
+  namespace: muni-valle-sol
+  labels:
+    app: krakend-gateway
+spec:
+  selector:
+    app: krakend-gateway
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+  type: ClusterIP
